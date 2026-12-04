@@ -1,7 +1,8 @@
 class ApplicationController < ActionController::Base
   include Authentication
   # Only allow modern browsers supporting webp images, web push, badges, import maps, CSS nesting, and CSS :has.
-  allow_browser versions: :modern
+  # Link preview crawlers for iMessage and Teams send old Safari and Chrome user agents.
+  allow_browser versions: :modern, unless: -> { request.user_agent.to_s.match?(/facebookexternalhit|SkypeUriPreview/) }
 
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
