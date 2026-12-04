@@ -67,6 +67,26 @@ class ListingsTest < ActionDispatch::IntegrationTest
     assert_select "title", "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb · At The Movies"
   end
 
+  test "shared links get a preview card, with the poster when a film has one" do
+    @film.update!(overview: "In space no one can hear you scream.")
+    @film.poster.attach(io: File.open(Rails.root.join("public/icon.png")), filename: "poster.png", content_type: "image/png")
+
+    get film_path(@film, suffix: @film.suffix)
+    assert_select "head meta[property='og:title'][content=?]", "Alien"
+    assert_select "head meta[property='og:description'][content=?]", "In space no one can hear you scream."
+    assert_select "head meta[property='og:site_name'][content=?]", "At The Movies"
+    assert_select "head meta[property='og:type'][content=?]", "website"
+    assert_select "head meta[name='twitter:card'][content=?]", "summary"
+    image = css_select("head meta[property='og:image']").sole["content"]
+    assert_match %r{\Ahttp://www\.example\.com/rails/active_storage/representations/}, image
+
+    get cinema_path(@cinema, suffix: @cinema.suffix)
+    assert_select "head meta[property='og:title'][content=?]", "Duke's at Komedia"
+    assert_select "head meta[property='og:image']", 0
+    get root_path
+    assert_select "head meta[property='og:title'][content=?]", "At The Movies"
+  end
+
   test "film search results are not indexed but the films index is" do
     get films_path, params: { q: "alien" }
     assert_select "meta[name=robots][content=?]", "noindex, follow"
