@@ -67,6 +67,37 @@ class ListingsTest < ActionDispatch::IntegrationTest
     assert_select "title", "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb · At The Movies"
   end
 
+  test "shared links get a preview card, with the poster when a film has one" do
+    @film.update!(overview: "In space no one can hear you scream.")
+    get film_path(@film, suffix: @film.suffix)
+    assert_select "head meta[property='og:image']", 0
+    @film.poster.attach(io: File.open(Rails.root.join("public/icon.png")), filename: "poster.png", content_type: "image/png")
+
+    get film_path(@film, suffix: @film.suffix)
+    assert_select "head meta[property='og:title'][content=?]", "Alien"
+    assert_select "head meta[property='og:description'][content=?]", "In space no one can hear you scream."
+    assert_select "head meta[property='og:site_name'][content=?]", "At The Movies"
+    assert_select "head meta[property='og:type'][content=?]", "website"
+    assert_select "head meta[name='twitter:card'][content=?]", "summary"
+    image = css_select("head meta[property='og:image']").sole["content"]
+    assert_match %r{\Ahttp://www\.example\.com/rails/active_storage/representations/}, image
+    assert_select "head meta[property='og:url'][content=?]", film_url(@film, suffix: "alien-1979")
+    {
+      "iMessage" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0",
+      "Teams" => "Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/56.0.2924.87 Safari/537.36 SkypeUriPreview Preview/0.5"
+    }.each do |app, user_agent|
+      get film_path(@film, suffix: @film.suffix), headers: { "User-Agent" => user_agent }
+      assert_response :success, app
+      assert_select "head meta[property='og:image']", 1
+    end
+
+    get cinema_path(@cinema, suffix: @cinema.suffix)
+    assert_select "head meta[property='og:title'][content=?]", "Duke's at Komedia"
+    assert_select "head meta[property='og:image']", 0
+    get root_path
+    assert_select "head meta[property='og:title'][content=?]", "At The Movies"
+  end
+
   test "film search results are not indexed but the films index is" do
     get films_path, params: { q: "alien" }
     assert_select "meta[name=robots][content=?]", "noindex, follow"
