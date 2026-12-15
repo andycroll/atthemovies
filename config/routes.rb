@@ -1,6 +1,6 @@
 Rails.application.routes.draw do
   # Operators attach posters through forms, so Active Storage's direct uploads go unused.
-  match "rails/active_storage/direct_uploads", to: proc { [ 404, {}, [] ] }, via: :all
+  match "rails/active_storage/direct_uploads", to: proc { [ 404, {}, [] ] }, via: :all, as: nil
   resource :session
   resources :passwords, param: :token
   root "pages#home"

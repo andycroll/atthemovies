@@ -184,9 +184,12 @@ class ListingsTest < ActionDispatch::IntegrationTest
 
   test "direct uploads are not offered because operators upload through forms" do
     data = "poster"
-    post rails_direct_uploads_url, as: :json, params: { blob: { filename: "poster.png", byte_size: data.bytesize, checksum: OpenSSL::Digest::MD5.base64digest(data), content_type: "image/png" } }
-    assert_response :not_found
-    assert_equal 0, ActiveStorage::Blob.count
+    [ rails_direct_uploads_url, rails_direct_uploads_url(format: :json) ].each do |url|
+      assert_no_difference "ActiveStorage::Blob.count" do
+        post url, as: :json, params: { blob: { filename: "poster.png", byte_size: data.bytesize, checksum: OpenSSL::Digest::MD5.base64digest(data), content_type: "image/png" } }
+      end
+      assert_response :not_found
+    end
   end
 
   test "operators can update runtime, add aliases and mark no-match" do
