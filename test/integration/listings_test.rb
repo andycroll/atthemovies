@@ -55,12 +55,17 @@ class ListingsTest < ActionDispatch::IntegrationTest
       film_path(@film, suffix: @film.suffix) => [ "Alien · At The Movies", "The crew of the Nostromo answer a distress call." ],
       film_path(films(:arrival), suffix: "arrival-2016") => [ "Arrival · At The Movies", "Upcoming showings of Arrival (2016) at UK cinemas." ],
       cinema_path(@cinema, suffix: @cinema.suffix) => [ "Duke's at Komedia · At The Movies", "What's showing today at Duke's at Komedia, 44–47 Gardner Street, Brighton, BN1 1UN." ],
-      cinema_performances_path(@cinema, date: "2026-10-23") => [ "Showings at Duke's at Komedia · At The Movies", "Showtimes at Duke's at Komedia on Friday 23 October 2026." ]
+      cinema_performances_path(@cinema, date: "2026-10-23") => [ "Showings at Duke's at Komedia on Friday 23 October · At The Movies", "Showtimes at Duke's at Komedia on Friday 23 October 2026." ]
     }.each do |path, (title, description)|
       get path
       assert_select "title", title
       assert_select "meta[name=description]", 1
       assert_match description, css_select("meta[name=description]").sole["content"]
+    end
+    { "today" => "2026-10-22", "tomorrow" => "2026-10-23", "2026-10-24" => "2026-10-24" }.each do |date, canonical_date|
+      get cinema_performances_path(@cinema, date: date)
+      assert_select "link[rel=canonical][href=?]", cinema_performances_url(@cinema, date: canonical_date)
+      assert_select "head meta[property='og:url'][content=?]", cinema_performances_url(@cinema, date: canonical_date)
     end
     @film.update!(name: "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb")
     get film_path(@film, suffix: @film.suffix)
