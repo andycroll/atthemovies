@@ -182,6 +182,16 @@ class ListingsTest < ActionDispatch::IntegrationTest
     assert_equal "Duke's at Komedia", @cinema.reload.name
   end
 
+  test "direct uploads are not offered because operators upload through forms" do
+    data = "poster"
+    [ rails_direct_uploads_url, rails_direct_uploads_url(format: :json) ].each do |url|
+      assert_no_difference "ActiveStorage::Blob.count" do
+        post url, as: :json, params: { blob: { filename: "poster.png", byte_size: data.bytesize, checksum: OpenSSL::Digest::MD5.base64digest(data), content_type: "image/png" } }
+      end
+      assert_response :not_found
+    end
+  end
+
   test "operators can update runtime, add aliases and mark no-match" do
     sign_in_as(users(:one))
     patch operator_film_path(@film), params: { film: { runtime: 118, enrichment_state: "no_match" }, alternate_name: "Alien restored" }
