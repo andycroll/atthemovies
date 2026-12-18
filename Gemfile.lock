@@ -121,7 +121,7 @@ GEM
       nokogiri (>= 1.11)
     concurrent-ruby (1.3.8)
     connection_pool (3.0.2)
-    crass (1.0.8)
+    crass (1.0.10)
     curzon_uk (1.2.0)
       cinebase (~> 5.9)
     curzon_uk (1.2.0-aarch64-linux-gnu)
@@ -536,7 +536,7 @@ CHECKSUMS
   cineworld_uk (4.5.0-x86_64-linux-gnu) sha256=999cd40194b4fc08a5a279745f195a7e9723860bc7ab3836fdfa2c00360e6296
   concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
   connection_pool (3.0.2) sha256=33fff5ba71a12d2aa26cb72b1db8bba2a1a01823559fb01d29eb74c286e62e0a
-  crass (1.0.8) sha256=7a0145c7a2c59f8e7923b3a69ce819c444823a00a5127d805298fea13be24efe
+  crass (1.0.10) sha256=2265b74cc2ed5ebce23a0253fc51041ed37049bd48ad9669d330fd1b036306f1
   curzon_uk (1.2.0) sha256=355548c33baf34ed4d1144c75d4798d2fcca153d25ddaf0b52f957e84cd00aca
   curzon_uk (1.2.0-aarch64-linux-gnu) sha256=6cb623565cc4afa8b7828759ae78afbe3942b8c12f8858b28c9b96634fcd1924
   curzon_uk (1.2.0-arm64-darwin) sha256=419aea731cb461b4ea4dd9b8d1543489b74800d037d07337d1518739759e4eb1
