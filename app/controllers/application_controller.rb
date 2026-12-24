@@ -17,4 +17,22 @@ class ApplicationController < ActionController::Base
         Date.iso8601(params[:date])
       end
     end
+
+    def near_coordinates
+      coordinates = params[:near].to_s.split(",").map { |value| Float(value, exception: false) }
+      raise ArgumentError, "Use near=LATITUDE,LONGITUDE" unless coordinates.length == 2 && coordinates[0]&.between?(-90, 90) && coordinates[1]&.between?(-180, 180)
+      coordinates
+    end
+
+    def within_miles
+      miles = Float(params.fetch(:within, 10).to_s, exception: false)
+      raise ArgumentError, "Use within=MILES from 1 to 500" unless miles&.between?(1, 500)
+      miles
+    end
+
+    # Miles from params[:near] to each cinema within the radius, nearest first
+    def nearby_miles(cinemas, within)
+      coordinates = near_coordinates
+      cinemas.index_with { |cinema| cinema.distance_from(*coordinates) / 1.609344 }.select { |_, miles| miles <= within }.sort_by(&:last).to_h
+    end
 end

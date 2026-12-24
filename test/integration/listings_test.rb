@@ -46,6 +46,50 @@ class ListingsTest < ActionDispatch::IntegrationTest
     assert_select "p", "No more showings today."
   end
 
+  test "film pages list nearby showings in time order, with cinemas by next showing" do
+    Performance.create!(film: @film, cinema: cinemas(:london), starting_at: 2.hours.from_now)
+    Performance.create!(film: @film, cinema: Cinema.create!(name: "Abbey", brand: "Independent"), starting_at: 3.hours.from_now)
+    path = film_path(@film, suffix: @film.suffix)
+    cinema_names = -> { css_select("details#film-cinemas li a").map(&:text) }
+    showings = -> { css_select("#film-showings li").map(&:text).map(&:squish) }
+
+    get path, params: { near: "51.48,-0.01", within: 10 }
+    assert_equal [ "Greenwich Picturehouse" ], cinema_names.call
+    assert_equal [ "Thu 22 Oct 14:00 Greenwich Picturehouse 2d" ], showings.call
+    assert_select "h2", "Showings within 10 miles"
+    get path, params: { near: "51.48,-0.01", within: 50 }
+    assert_equal [ "Duke's at Komedia", "Greenwich Picturehouse" ], cinema_names.call
+    assert_select "details#film-cinemas li span", /\A4\d\.\d miles\z/
+    assert_equal [ "Thu 22 Oct 13:00 Duke's at Komedia 2d", "Thu 22 Oct 14:00 Greenwich Picturehouse 2d" ], showings.call
+    get path, params: { near: "55.95,-3.19" }
+    assert_select "p", "No showings within 10 miles of you. Try a wider distance."
+    get path
+    assert_equal [ "Duke's at Komedia", "Greenwich Picturehouse", "Abbey" ], cinema_names.call
+    assert_select "details#film-cinemas:not([open]) summary", "3 cinemas"
+    assert_equal 3, showings.call.length
+    [ { near: "51.48,-0.01", within: 0 }, { near: "51.48,-0.01", within: "far" }, { near: "91,0" } ].each do |params|
+      get path, params: params
+      assert_response :bad_request
+    end
+
+    api = "/api/films/#{@film.public_id}/performances"
+    get api, params: { near: "51.48,-0.01", within: 50 }
+    body = response.parsed_body
+    assert_equal [ cinemas(:london).public_id, @cinema.public_id ], body.map { |performance| performance["cinema_id"] }
+    assert_in_delta 0.2, body.first["distance_miles"], 0.1
+    assert_in_delta 45, body.last["distance_miles"], 3
+    get api, params: { near: "51.48,-0.01" }
+    assert_equal [ cinemas(:london).public_id ], response.parsed_body.map { |performance| performance["cinema_id"] }
+    get api
+    assert_equal 3, response.parsed_body.length
+    assert_not response.parsed_body.first.key?("distance_miles")
+    { { near: "51.48,-0.01", within: "far" } => "Use within=MILES from 1 to 500", { near: "51.48" } => "Use near=LATITUDE,LONGITUDE" }.each do |params, error|
+      get api, params: params
+      assert_response :bad_request
+      assert_equal error, response.parsed_body["error"]
+    end
+  end
+
   test "public pages describe themselves for search results" do
     @film.update!(overview: "The crew of the Nostromo answer a distress call.")
     {

@@ -25,11 +25,14 @@ module Api
     end
 
     def cinema_performances
-      render_performances(Cinema.find_by!(public_id: params[:id]).performances.publicly_visible)
+      render_performances(Cinema.find_by!(public_id: params[:id]).performances.publicly_visible.on(listing_date).includes(:cinema, :film))
     end
 
     def film_performances
-      render_performances(Film.visible.find_by!(public_id: params[:id]).performances)
+      performances = Film.visible.find_by!(public_id: params[:id]).performances.on(listing_date).includes(:cinema, :film)
+      return render_performances(performances) if params[:near].blank?
+      miles = nearby_miles(performances.map(&:cinema).uniq, within_miles)
+      render_performances(performances.select { |record| miles.key?(record.cinema) }.sort_by { |record| [ miles[record.cinema], record.starting_at ] }, miles)
     end
 
     def film_cinemas
@@ -52,9 +55,10 @@ module Api
         )
       end
 
-      def render_performances(scope)
-        render json: scope.on(listing_date).includes(:cinema, :film).map { |record|
-          { cinema_id: record.cinema.public_id, film_id: record.film.public_id, starting_at: record.starting_at.iso8601, dimension: record.dimension, variant: record.variant, festival: record.festival, booking_url: record.booking_url }
+      def render_performances(performances, miles = nil)
+        render json: performances.map { |record|
+          json = { cinema_id: record.cinema.public_id, film_id: record.film.public_id, starting_at: record.starting_at.iso8601, dimension: record.dimension, variant: record.variant, festival: record.festival, booking_url: record.booking_url }
+          miles ? json.merge(distance_miles: miles[record.cinema].round(1)) : json
         }
       end
   end
