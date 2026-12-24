@@ -15,7 +15,16 @@ class FilmsController < ApplicationController
     if params[:suffix] != @film.suffix
       redirect_to @canonical_url, status: :moved_permanently
     else
-      @performances = @film.performances.upcoming.includes(:cinema)
+      @performances = @film.performances.upcoming.includes(:cinema).to_a
+      if params[:near].present?
+        @within = within_miles
+        @miles = nearby_miles(@performances.map(&:cinema).uniq, @within)
+        @performances.select! { |performance| @miles.key?(performance.cinema) }
+      end
+      # Showings are in time order, so this lists cinemas by their next showing
+      @cinemas = @performances.map(&:cinema).uniq
     end
+  rescue ArgumentError
+    render plain: "Use near=LATITUDE,LONGITUDE and within=MILES from 1 to 500", status: :bad_request
   end
 end
