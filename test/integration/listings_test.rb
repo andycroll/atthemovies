@@ -48,7 +48,7 @@ class ListingsTest < ActionDispatch::IntegrationTest
 
   test "film pages list nearby showings in time order, with cinemas by next showing" do
     Performance.create!(film: @film, cinema: cinemas(:london), starting_at: 2.hours.from_now, booking_url: "https://example.com/book/alien-greenwich")
-    Performance.create!(film: @film, cinema: Cinema.create!(name: "Abbey", brand: "Independent"), starting_at: 3.hours.from_now)
+    Performance.create!(film: @film, cinema: Cinema.create!(name: "Abbey", brand: "Independent"), starting_at: 3.hours.from_now, booking_url: "")
     path = film_path(@film, suffix: @film.suffix)
     cinema_names = -> { css_select("details#film-cinemas li a").map(&:text) }
     showings = -> { css_select("#film-showings li").map(&:text).map(&:squish) }
@@ -67,7 +67,7 @@ class ListingsTest < ActionDispatch::IntegrationTest
     assert_equal [ "Duke's at Komedia", "Greenwich Picturehouse", "Abbey" ], cinema_names.call
     assert_select "details#film-cinemas:not([open]) summary", "3 cinemas"
     assert_equal 3, showings.call.length
-    assert_equal [ [ "Thu 22 Oct 14:00", "https://example.com/book/alien-greenwich" ] ], css_select("#film-showings a[href^='https://']").map { |link| [ link.text, link["href"] ] }
+    assert_equal [ [ "Thu 22 Oct 14:00", "https://example.com/book/alien-greenwich" ] ], css_select("#film-showings span a").map { |link| [ link.text, link["href"] ] }
     [ { near: "51.48,-0.01", within: 0 }, { near: "51.48,-0.01", within: "far" }, { near: "91,0" } ].each do |params|
       get path, params: params
       assert_response :bad_request
