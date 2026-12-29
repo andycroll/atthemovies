@@ -157,6 +157,14 @@ class ListingsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "showings pages are indexed only for the dates the date picker links" do
+    { "2026-10-21" => 1, "today" => 0, "2026-11-05" => 0, "2026-11-06" => 1, "9999-12-31" => 1 }.each do |date, noindex|
+      get cinema_performances_path(@cinema, date: date)
+      assert_response :success
+      assert_select "meta[name=robots][content=?]", "noindex, follow", noindex, date
+    end
+  end
+
   test "JSON exposes public identities and conventional keys without envelopes" do
     @film.external_identifiers.create!(source: "imdb_title", value: "tt0078748")
     get "/api/films/#{@film.public_id}"
