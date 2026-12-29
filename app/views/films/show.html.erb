@@ -37,7 +37,7 @@
   <ul id="film-showings" class="bg-base-100 border border-base-300 rounded-box px-4 py-2 md:columns-2 lg:columns-3 gap-x-6 text-sm">
     <% @performances.each do |performance| %>
       <li class="flex items-baseline gap-2 py-1 border-b border-base-200 min-w-0 break-inside-avoid">
-        <span class="w-36 shrink-0 font-semibold tabular-nums whitespace-nowrap"><%= performance.starting_at.strftime("%a %-d %b %H:%M") %></span>
+        <span class="w-36 shrink-0 font-semibold tabular-nums whitespace-nowrap"><%= link_to_if performance.booking_url.present?, performance.starting_at.strftime("%a %-d %b %H:%M"), performance.booking_url, class: "text-primary link link-hover", rel: "noopener" %></span>
         <%= link_to performance.cinema.name, cinema_path(performance.cinema, suffix: performance.cinema.suffix), class: "min-w-0 link link-hover" %>
         <span class="ml-auto text-xs uppercase text-base-content/60"><%= performance.dimension %></span>
       </li>
