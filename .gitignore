@@ -40,3 +40,5 @@
 
 /.amp/*
 !/.amp/services.yaml
+
+/coverage/
