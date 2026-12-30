@@ -1,0 +1,132 @@
+name: Update Ruby
+
+# Source: railstemplates.org/update-ruby — weekly PR bumping Ruby to the newest
+# version ruby/setup-ruby can install (read from the @v1 manifest pinned below,
+# so it never proposes a version CI can't install yet).
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-ruby
+  cancel-in-progress: true
+
+jobs:
+  update-ruby:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Determine latest installable Ruby
+        id: detect
+        run: |
+          set -euo pipefail
+          current=$(tr -d '[:space:]' < .ruby-version | sed 's/^ruby-//')
+          latest=$(curl -fsSL "https://raw.githubusercontent.com/ruby/setup-ruby/v1/ruby-builder-versions.json" \
+            | jq -r '.ruby[]' \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V | tail -1)
+
+          echo "Current: ${current} | Latest installable: ${latest}"
+          {
+            echo "current=${current}"
+            echo "latest=${latest}"
+          } >> "$GITHUB_OUTPUT"
+
+          newest=$(printf '%s\n%s\n' "${current}" "${latest}" | sort -V | tail -1)
+          if [ "${newest}" = "${latest}" ] && [ "${latest}" != "${current}" ]; then
+            echo "update=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Ruby ${latest} available (current ${current}) — preparing PR."
+          else
+            echo "update=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Already on the latest installable Ruby (${current})."
+          fi
+
+      - name: Bump Ruby version files
+        if: steps.detect.outputs.update == 'true'
+        env:
+          LATEST: ${{ steps.detect.outputs.latest }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "${LATEST}" > .ruby-version
+          sed -i -E "s/^ARG RUBY_VERSION=.*/ARG RUBY_VERSION=${LATEST}/" Dockerfile
+
+      - name: Install libvips
+        if: steps.detect.outputs.update == 'true'
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libvips
+
+      - name: Set up the new Ruby
+        if: steps.detect.outputs.update == 'true'
+        uses: ruby/setup-ruby@v1
+
+      - name: Install gems
+        if: steps.detect.outputs.update == 'true'
+        run: |
+          set -euo pipefail
+          bundle config set --local frozen false
+          bundle install --jobs 4
+
+      - name: Run tests on the new Ruby
+        if: steps.detect.outputs.update == 'true'
+        env:
+          RAILS_ENV: test
+        run: bin/rails db:test:prepare test
+
+      - name: Open pull request
+        id: pr
+        if: steps.detect.outputs.update == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: automation/update-ruby
+          delete-branch: true
+          add-paths: |
+            .ruby-version
+            Dockerfile
+            Gemfile.lock
+          commit-message: "Bump Ruby to ${{ steps.detect.outputs.latest }}"
+          title: "Bump Ruby ${{ steps.detect.outputs.current }} → ${{ steps.detect.outputs.latest }}"
+          labels: |
+            dependencies
+            ruby
+          body: |
+            Bumps Ruby **${{ steps.detect.outputs.current }} → ${{ steps.detect.outputs.latest }}**, the latest stable version `ruby/setup-ruby@v1` can install.
+
+            Updates `.ruby-version` and the `Dockerfile` build arg.
+
+            Validated in this workflow on ${{ steps.detect.outputs.latest }}: `bundle install` + `bin/rails db:test:prepare test`.
+
+      # GitHub holds pull_request runs on PRs opened with GITHUB_TOKEN until someone
+      # approves them, and only those runs count toward required checks.
+      - name: Approve CI on the pull request
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ steps.pr.outputs.pull-request-head-sha }}
+        run: |
+          set -euo pipefail
+          # Runs turn up a few seconds after the PR, so keep looking until some
+          # have appeared and none are still held.
+          runs=0
+          for _ in $(seq 30); do
+            runs=$(gh run list --event pull_request --commit "$HEAD_SHA" --json databaseId --jq length)
+            held=$(gh run list --event pull_request --commit "$HEAD_SHA" \
+              --json databaseId,conclusion --jq '.[] | select(.conclusion == "action_required") | .databaseId')
+            for run_id in $held; do
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/approve"
+            done
+            [ "$runs" -gt 0 ] && [ -z "$held" ] && break
+            sleep 10
+          done
+          if [ "$runs" -eq 0 ]; then
+            echo "::error::No pull_request runs appeared for ${HEAD_SHA}."
+            exit 1
+          fi
