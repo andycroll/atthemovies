@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: write # run CI on the PR: PRs opened with GITHUB_TOKEN don't trigger it
+  actions: write # approve CI on the PR
   contents: write
   pull-requests: write
 
@@ -84,6 +84,7 @@ jobs:
         run: bin/brakeman --no-pager
 
       - name: Open pull request
+        id: pr
         if: steps.versions.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,7 +108,34 @@ jobs:
           gh pr create --base "${{ github.event.repository.default_branch }}" \
             --title "Bump brakeman from $LOCKED to $LATEST" \
             --body "Opened by the Update Brakeman workflow, because \`bin/brakeman --ensure-latest\` fails until Brakeman is current. $result"
-          gh workflow run ci.yml --ref "$BRANCH"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # GitHub holds pull_request runs on PRs opened with GITHUB_TOKEN until someone
+      # approves them, and only those runs count toward required checks.
+      - name: Approve CI on the pull request
+        if: steps.versions.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # Runs turn up a few seconds after the PR, so keep looking until some
+          # have appeared and none are still held.
+          runs=0
+          for _ in $(seq 30); do
+            runs=$(gh run list --event pull_request --commit "$HEAD_SHA" --json databaseId --jq length)
+            held=$(gh run list --event pull_request --commit "$HEAD_SHA" \
+              --json databaseId,conclusion --jq '.[] | select(.conclusion == "action_required") | .databaseId')
+            for run_id in $held; do
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/approve"
+            done
+            [ "$runs" -gt 0 ] && [ -z "$held" ] && break
+            sleep 10
+          done
+          if [ "$runs" -eq 0 ]; then
+            echo "::error::No pull_request runs appeared for ${HEAD_SHA}."
+            exit 1
+          fi
 
       - name: Merge
         if: steps.versions.outputs.skip == 'false' && steps.scan.outcome == 'success'

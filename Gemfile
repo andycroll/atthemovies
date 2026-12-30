@@ -56,6 +56,8 @@ group :development do
 end
 
 group :test do
+  gem "simplecov", require: false
+  gem "simplecov-json", require: false
   gem "minitest-mock"
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem "capybara"
@@ -87,3 +89,5 @@ gem "watershed_uk"
 gem "wtw_uk"
 
 gem "appsignal"
+# Trust Cloudflare's proxy IPs so request.remote_ip is the visitor [https://github.com/modosc/cloudflare-rails]
+gem "cloudflare-rails", group: :production

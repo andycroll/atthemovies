@@ -206,6 +206,10 @@ only after the certificate exists.
    failed: orange cloud too early, firewall blocking port 80, or DNS not yet
    propagated. Fix it, then **Deploy Latest** or `sudo systemctl reload caddy`.
 8. Flip the record to **Proxied (orange)**.
+9. Turn on `OriginLock`, in this order, or the site answers 403 to everyone:
+   generate a secret with `openssl rand -hex 32`; add a Cloudflare Transform
+   Rule for `movies.andycroll.com` that sets the `X-Origin-Lock` request header
+   to it; set `ORIGIN_LOCK_SECRET` to the same value in Hatchbox and deploy.
 
 **Edge follow-up, once live.** Cache rule: bypass `/up`, cache `/assets/*` for
 a year.
@@ -351,16 +355,11 @@ export (#746).
   home connection. If chunk 6 step 4 fails for a chain, its nightly entry in
   `config/recurring.yml` fails every night. Remove it in a PR or accept the
   failures.
-- **Visitor IP behind Cloudflare.** The other apps use `cloudflare-rails` so
-  `request.remote_ip` is the visitor. Without it, sign-in and password-reset
-  rate limits key on Cloudflare's edge IP, and sessions record that IP. With a
-  handful of operators this is tolerable. Add the gem as a follow-up.
 
 ## Follow-ups (not needed to go live)
 
 - AppSignal: gem, `config/appsignal.rb`, JSON logs and check-ins, as in
   wbrdash chunk 5.
-- `cloudflare-rails`, as above.
 
 ## Checklist
 
