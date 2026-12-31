@@ -136,7 +136,7 @@ GEM
     curzon_uk (1.2.1-x86_64-linux-gnu)
       cinebase (~> 5.9)
     date (3.6.0)
-    debug (1.11.1)
+    debug (1.11.2)
       irb (~> 1.10)
       reline (>= 0.3.8)
     depot_uk (1.1.1)
@@ -549,7 +549,7 @@ CHECKSUMS
   curzon_uk (1.2.1-arm64-darwin) sha256=2d464fa315597c40bb1818cab991767431c1e972e1045f9e2e94ee998909cc1a
   curzon_uk (1.2.1-x86_64-linux-gnu) sha256=df518cd3b55d54929877277129609216e604df8c9ba9a40826006a36fab75d8b
   date (3.6.0) sha256=18ac945c4e24ebd93534f8eab8c2fd8c5604b3e977105b3798d62a1e8d27b580
-  debug (1.11.1) sha256=2e0b0ac6119f2207a6f8ac7d4a73ca8eb4e440f64da0a3136c30343146e952b6
+  debug (1.11.2) sha256=8f124b8f1811a1f02b28087fea6febd663176311ff378e148fbdffbcf001b894
   depot_uk (1.1.1) sha256=f8d381fab137315b6146ff278006f1b1a539f440ae045026163553b8ebf2e07b
   drb (2.2.3) sha256=0b00d6fdb50995fe4a45dea13663493c841112e4068656854646f418fda13373
   erb (6.0.7) sha256=c5ca6dc25b0ef974a44dc8f59fe847577122483b1968a38dec305c60bf91ee92
